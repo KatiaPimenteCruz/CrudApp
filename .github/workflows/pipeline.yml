@@ -1,0 +1,61 @@
+
+name: CI-CD CrudApp
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+jobs:
+  test:
+    name: TEST
+    runs-on: [self-hosted, Linux, X64, crud3]
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Verificar sintaxis del backend
+        run: |
+          docker run --rm \
+            -v "$PWD:/app:ro" \
+            -w /app \
+            node:18-alpine \
+            node --check server.js
+
+      - name: Verificar MongoDB y Express
+        run: bash ci/test-backend.sh
+
+  build:
+    name: BUILD
+    needs: test
+    runs-on: [self-hosted, Linux, X64, crud3]
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Construir imagenes Docker
+        run: docker compose build
+
+  deploy:
+    name: DEPLOY
+    needs: build
+    runs-on: [self-hosted, Linux, X64, crud3]
+
+    steps:
+      - name: Descargar codigo
+        uses: actions/checkout@v4
+
+      - name: Desplegar contenedores
+        run: docker compose up -d --no-build --wait
+
+      - name: Comprobar contenedores
+        run: docker compose ps
+
+      - name: Verificar backend desplegado
+        run: bash ci/test-backend.sh
+
+      - name: Verificar respuesta del frontend
+        run: curl --fail --silent --show-error http://localhost:3003/ -o /dev/null

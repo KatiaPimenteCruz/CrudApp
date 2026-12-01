@@ -1,0 +1,54 @@
+
+name: crudapp-p3
+
+services:
+  mongodb:
+    image: mongo:6
+    restart: unless-stopped
+    ports:
+      - "127.0.0.1:27018:27017"
+    volumes:
+      - mongo_p3_data:/data/db
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ping: 1}).ok' | grep -q 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    networks:
+      - crud_p3_net
+
+  backend:
+    build:
+      context: .
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    environment:
+      PORT: 4000
+      DB_URL: mongodb://mongodb:27017/crud-mean
+      JWT_SECRET: ${JWT_SECRET}
+    ports:
+      - "4003:4000"
+    networks:
+      - crud_p3_net
+
+  frontend:
+    build:
+      context: ./front/react-jwt-auth
+      dockerfile: Dockerfile
+    restart: unless-stopped
+    depends_on:
+      - backend
+    ports:
+      - "3003:80"
+    networks:
+      - crud_p3_net
+
+networks:
+  crud_p3_net:
+    driver: bridge
+
+volumes:
+  mongo_p3_data:
